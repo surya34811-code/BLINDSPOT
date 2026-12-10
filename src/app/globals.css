@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #e5e8ce;
+  --fg-primary: #789575;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: #e5e8ce;
+  color: #789575;
+}
+
+body {
+  min-height: 100vh;
+  background-color: #e5e8ce;
+  color: #789575;
+  overflow-x: hidden;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+.detective-grid-3d {
+  background-image:
+    linear-gradient(to right, rgba(120, 149, 117, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(120, 149, 117, 0.22) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.glass-panel {
+  background: rgba(229, 232, 206, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(120, 149, 117, 0.38);
+  box-shadow: 0 20px 48px -20px rgba(120, 149, 117, 0.35);
+}
+
+.glass-card {
+  background: rgba(229, 232, 206, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(120, 149, 117, 0.35);
+  box-shadow: 0 14px 34px -16px rgba(120, 149, 117, 0.28);
+}
+
+.perspective-stage {
+  perspective: 1200px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

@@ -1,0 +1,46 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# Testing
+/coverage
+/playwright-report
+/test-results
+
+# Next.js
+/.next/
+/out/
+/build
+
+# Production
+/dist
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# Environment & Secrets
+.env
+.env*.local
+
+# Uploads (local dev image storage)
+/storage/uploads/*
+!/storage/uploads/.gitkeep
+
+# Prisma generated client (if custom output)
+/src/generated/
+
+# IDE & OS
+.DS_Store
+*.pem
+.vscode/*
+!.vscode/extensions.json
+Thumbs.db

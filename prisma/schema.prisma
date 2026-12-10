@@ -1,0 +1,382 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleName {
+  STUDENT
+  FACULTY_STAFF
+  SECURITY_STAFF
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  PENDING_VERIFICATION
+  SUSPENDED
+}
+
+enum RoleApprovalStatus {
+  APPROVED
+  PENDING_APPROVAL
+  REJECTED
+}
+
+enum ReportStatus {
+  ACTIVE
+  MATCHING
+  PENDING_VERIFICATION
+  CLAIM_PENDING
+  RECOVERED
+  CLOSED
+}
+
+enum ReportKind {
+  LOST
+  FOUND
+}
+
+enum MatchStatus {
+  NEW
+  NOTIFIED
+  DISMISSED
+  CLAIMED
+  CLOSED
+}
+
+enum ClaimStatus {
+  PENDING_VERIFICATION
+  VERIFIED_PENDING_STAFF
+  APPROVED_FOR_RECOVERY
+  FLAGGED_SUSPICIOUS
+  VERIFICATION_FAILED
+  REJECTED
+  RECOVERED
+}
+
+enum AgentExecutionStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  UNCONFIGURED
+}
+
+model User {
+  id                String        @id @default(cuid())
+  email             String        @unique
+  fullName          String
+  passwordHash      String?
+  googleSubjectId   String?       @unique
+  emailVerifiedAt   DateTime?
+  accountStatus     AccountStatus @default(ACTIVE)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  userRoles         UserRole[]    @relation("UserAssignedRoles")
+  approvedRoles     UserRole[]    @relation("RoleApprovedBy")
+  lostReports       LostReport[]
+  foundReports      FoundReport[]
+  claims            Claim[]       @relation("ClaimantUser")
+  reviewedClaims    Claim[]       @relation("ClaimReviewer")
+  notifications     Notification[]
+  auditLogs         AuditLog[]
+  handoversAsStaff  HandoverRecord[] @relation("HandoverStaff")
+  handoversAsOwner  HandoverRecord[] @relation("HandoverClaimant")
+
+  @@index([accountStatus])
+}
+
+model Role {
+  id          String     @id @default(cuid())
+  name        RoleName   @unique
+  description String
+  createdAt   DateTime   @default(now())
+
+  userRoles   UserRole[]
+}
+
+model UserRole {
+  id               String             @id @default(cuid())
+  userId           String
+  roleId           String
+  approvalStatus   RoleApprovalStatus @default(APPROVED)
+  requestedReason  String?
+  approvedByUserId String?
+  approvedAt       DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  user             User               @relation("UserAssignedRoles", fields: [userId], references: [id], onDelete: Cascade)
+  role             Role               @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  approvedBy       User?              @relation("RoleApprovedBy", fields: [approvedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, roleId])
+  @@index([approvalStatus])
+}
+
+model ItemCategory {
+  id               String        @id @default(cuid())
+  slug             String        @unique
+  name             String
+  description      String?
+  isHighSensitivity Boolean      @default(false)
+  createdAt        DateTime      @default(now())
+
+  lostReports      LostReport[]
+  foundReports     FoundReport[]
+}
+
+model CampusLocation {
+  id          String        @id @default(cuid())
+  code        String        @unique
+  name        String
+  zone        String
+  building    String
+  isActive    Boolean       @default(true)
+  createdAt   DateTime      @default(now())
+
+  lostReports  LostReport[]
+  foundReports FoundReport[]
+
+  @@index([zone])
+}
+
+model LostReport {
+  id                          String       @id @default(cuid())
+  reporterId                  String
+  categoryId                  String
+  locationId                  String
+  itemName                    String
+  description                 String
+  brand                       String?
+  color                       String?
+  distinguishingCharacteristics String
+  lastSeenDetail              String?
+  lostDate                    DateTime
+  lostTimeApprox              String?
+  status                      ReportStatus @default(ACTIVE)
+  aiAnalysisSummary           Json?
+  createdAt                   DateTime     @default(now())
+  updatedAt                   DateTime     @updatedAt
+
+  reporter                    User         @relation(fields: [reporterId], references: [id], onDelete: Cascade)
+  category                    ItemCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  location                    CampusLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  images                      ItemImage[]
+  potentialMatches            PotentialMatch[]
+  claims                      Claim[]
+
+  @@index([reporterId, status])
+  @@index([categoryId, status])
+  @@index([locationId])
+  @@index([lostDate])
+}
+
+model FoundReport {
+  id                   String       @id @default(cuid())
+  finderId             String
+  categoryId           String
+  locationId           String
+  itemName             String
+  description          String
+  brand                String?
+  color                String?
+  foundDetail          String?
+  foundDate            DateTime
+  foundTimeApprox      String?
+  physicalStorageInfo  String
+  status               ReportStatus @default(ACTIVE)
+  aiAnalysisSummary    Json?
+  createdAt            DateTime     @default(now())
+  updatedAt            DateTime     @updatedAt
+
+  finder               User         @relation(fields: [finderId], references: [id], onDelete: Cascade)
+  category             ItemCategory @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  location             CampusLocation @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  images               ItemImage[]
+  potentialMatches     PotentialMatch[]
+  claims               Claim[]
+
+  @@index([finderId, status])
+  @@index([categoryId, status])
+  @@index([locationId])
+  @@index([foundDate])
+}
+
+model ItemImage {
+  id               String      @id @default(cuid())
+  reportKind       ReportKind
+  lostReportId     String?
+  foundReportId    String?
+  storageKey       String      @unique
+  originalFilename String
+  mimeType         String
+  fileSizeBytes    Int
+  sha256Hash       String
+  privacySensitive Boolean     @default(false)
+  visionMetadata   Json?
+  createdAt        DateTime    @default(now())
+
+  lostReport       LostReport? @relation(fields: [lostReportId], references: [id], onDelete: Cascade)
+  foundReport      FoundReport? @relation(fields: [foundReportId], references: [id], onDelete: Cascade)
+
+  @@index([lostReportId])
+  @@index([foundReportId])
+}
+
+model PotentialMatch {
+  id                  String      @id @default(cuid())
+  lostReportId        String
+  foundReportId       String
+  textScore           Float?
+  imageScore          Float?
+  spatiotemporalScore Float?
+  compositeScore      Float
+  rank                Int?
+  explanation         String
+  status              MatchStatus @default(NEW)
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  lostReport          LostReport  @relation(fields: [lostReportId], references: [id], onDelete: Cascade)
+  foundReport         FoundReport @relation(fields: [foundReportId], references: [id], onDelete: Cascade)
+  claims              Claim[]
+
+  @@unique([lostReportId, foundReportId])
+  @@index([status, compositeScore])
+}
+
+model Claim {
+  id               String      @id @default(cuid())
+  foundReportId    String
+  lostReportId     String?
+  potentialMatchId String?
+  claimantId       String
+  reviewedById     String?
+  status           ClaimStatus @default(PENDING_VERIFICATION)
+  claimStatement   String
+  fraudRiskScore   Float       @default(0)
+  fraudFlags       Json?
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  foundReport      FoundReport     @relation(fields: [foundReportId], references: [id], onDelete: Cascade)
+  lostReport       LostReport?     @relation(fields: [lostReportId], references: [id], onDelete: SetNull)
+  potentialMatch   PotentialMatch? @relation(fields: [potentialMatchId], references: [id], onDelete: SetNull)
+  claimant         User            @relation("ClaimantUser", fields: [claimantId], references: [id], onDelete: Cascade)
+  reviewedBy       User?           @relation("ClaimReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  questions        VerificationQuestion[]
+  recoveryRequest  RecoveryRequest?
+  handoverRecord   HandoverRecord?
+
+  @@index([foundReportId, status])
+  @@index([claimantId, status])
+}
+
+model VerificationQuestion {
+  id                  String   @id @default(cuid())
+  claimId             String
+  questionText        String
+  expectedReference   String
+  createdAt           DateTime @default(now())
+
+  claim               Claim    @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  responses           VerificationResponse[]
+
+  @@index([claimId])
+}
+
+model VerificationResponse {
+  id          String   @id @default(cuid())
+  questionId  String
+  answerText  String
+  evaluation  String?
+  score       Float?
+  createdAt   DateTime @default(now())
+
+  question    VerificationQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+}
+
+model RecoveryRequest {
+  id                 String   @id @default(cuid())
+  claimId            String   @unique
+  pickupLocation     String
+  windowStart        DateTime?
+  windowEnd          DateTime?
+  pickupCodeHash     String?
+  status             String   @default("SCHEDULED")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  claim              Claim    @relation(fields: [claimId], references: [id], onDelete: Cascade)
+}
+
+model HandoverRecord {
+  id                String   @id @default(cuid())
+  claimId           String   @unique
+  staffId           String
+  claimantId        String
+  physicalVerified  Boolean  @default(false)
+  notes             String?
+  handedOverAt      DateTime @default(now())
+
+  claim             Claim    @relation(fields: [claimId], references: [id], onDelete: Cascade)
+  staff             User     @relation("HandoverStaff", fields: [staffId], references: [id], onDelete: Restrict)
+  claimant          User     @relation("HandoverClaimant", fields: [claimantId], references: [id], onDelete: Restrict)
+}
+
+model Notification {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String
+  title       String
+  message     String
+  linkUrl     String?
+  readAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([createdAt])
+}
+
+model AgentExecution {
+  id               String               @id @default(cuid())
+  agentName        String
+  correlationId    String
+  targetEntityType String
+  targetEntityId   String
+  status           AgentExecutionStatus @default(QUEUED)
+  inputSummary     Json?
+  outputSummary    Json?
+  errorMessage     String?
+  latencyMs        Int?
+  startedAt        DateTime             @default(now())
+  completedAt      DateTime?
+
+  @@index([agentName, status])
+  @@index([correlationId])
+}
+
+model AuditLog {
+  id               String   @id @default(cuid())
+  actorUserId      String?
+  actorRole        String?
+  action           String
+  targetEntityType String
+  targetEntityId   String
+  metadata         Json?
+  createdAt        DateTime @default(now())
+
+  actor            User?    @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([actorUserId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetEntityType, targetEntityId])
+}
